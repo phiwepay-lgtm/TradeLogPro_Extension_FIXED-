@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Position Size Calculator</title>
+  <style>
+    body{width:300px;margin:0;padding:16px;background:#111722;color:#eef2ff;font:13px/1.5 system-ui,sans-serif}
+    h1{font-size:15px;margin:0 0 6px}
+    p{margin:6px 0;color:#b8c2d8;font-size:12px}
+    label{display:block;color:#aeb8cc;font-size:11px;margin:10px 0 3px}
+    input{width:100%;padding:8px;border:1px solid #343b4c;border-radius:7px;background:#1c2230;color:#fff;font:13px system-ui}
+    input:focus{outline:2px solid #4d7cff;border-color:#4d7cff}
+    .row{display:flex;gap:8px;margin-top:12px}
+    button{flex:1;border:0;border-radius:8px;padding:9px 10px;font:600 12px system-ui;cursor:pointer;background:#2b3a52;color:#e7edff}
+    button.primary{background:linear-gradient(90deg,#3264ff,#754cff);color:#fff}
+    .hint{font-size:11px;color:#8d9bb5;margin-top:10px;line-height:1.5}
+    .ok{color:#80edbf;font-size:12px;min-height:16px;margin-top:8px}
+  </style>
+</head>
+<body>
+  <h1>Position Size Calculator</h1>
+  <p>These pre-fill the PSC panel on your chart.</p>
+
+  <label for="balance">Account balance</label>
+  <input id="balance" inputmode="decimal" placeholder="10000">
+
+  <label for="risk">Risk per trade %</label>
+  <input id="risk" inputmode="decimal" placeholder="1">
+
+  <label for="target-r">Target R (fills TP when the tool shows none)</label>
+  <input id="target-r" inputmode="decimal" placeholder="2">
+
+  <div class="row">
+    <button class="primary" id="save">Save</button>
+  </div>
+  <div class="ok" id="status"></div>
+
+  <div class="hint">On the chart: draw a <b>Long/Short Position</b> tool, then press the
+    <b>PSC</b> button. Entry, stop and target are read from the tool and the position
+    size is calculated from this balance. Use <b>Apply size</b> to type it into the
+    broker's lot field.</div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
