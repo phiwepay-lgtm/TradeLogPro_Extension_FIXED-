@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Trade Alerts</title>
+  <style>
+    body{width:300px;margin:0;padding:16px;background:#111722;color:#eef2ff;font:13px/1.5 system-ui,sans-serif}
+    h1{font-size:15px;margin:0 0 6px}
+    p{margin:6px 0;color:#b8c2d8;font-size:12px}
+    .list{margin-top:10px}
+    .item{display:flex;gap:8px;align-items:center;background:#192637;border-radius:8px;padding:9px 10px;margin-bottom:6px}
+    .dot{width:8px;height:8px;border-radius:99px;background:#4d7cff;flex:0 0 auto}
+    .dot.firing{background:#ff5a5f}
+    .item b{display:block;font-size:12px}
+    .item span{color:#8d9bb5;font-size:11px}
+    .main{flex:1;min-width:0}
+    .empty{color:#8d9bb5;font-size:12px;padding:8px 2px}
+    .row{display:flex;gap:8px;margin-top:12px}
+    button{flex:1;border:0;border-radius:8px;padding:9px 10px;font:600 12px system-ui;cursor:pointer;background:#2b3a52;color:#e7edff}
+    button.primary{background:linear-gradient(90deg,#b3261e,#e0563c);color:#fff}
+    .hint{font-size:11px;color:#8d9bb5;margin-top:10px;line-height:1.5}
+    .ok{color:#80edbf;font-size:12px;min-height:16px;margin-top:8px}
+  </style>
+</head>
+<body>
+  <h1>🔔 Trade Alerts</h1>
+  <p id="summary">Loading…</p>
+  <div class="list" id="list"></div>
+  <div class="row">
+    <button class="primary" id="ack-all">Seen — silence all</button>
+    <button id="refresh">Refresh</button>
+  </div>
+  <div class="ok" id="status"></div>
+  <div class="hint">Alerts fire as system notifications with a 30-second beep on every open
+    tab, repeating every 3 minutes until you press Seen (here, in the page overlay, or on
+    the notification itself). Chrome must be running.</div>
+  <script src="popup.js"></script>
+</body>
+</html>

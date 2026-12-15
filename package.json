@@ -4,8 +4,8 @@
   "private": true,
   "description": "Chrome extension that logs Exness trades into the TradeLog Pro journal.",
   "scripts": {
-    "test": "node --test tests/lot-math.test.js tests/config.test.js tests/journal-patch.test.js tests/panel.test.js",
-    "test:math": "node --test tests/lot-math.test.js"
+    "test": "node --test tests/lot-math.test.js tests/config.test.js tests/journal-patch.test.js tests/panel.test.js tests/psc-math.test.js tests/psc-panel.test.js tests/alerts-math.test.js tests/alerts-panel.test.js tests/extensions-config.test.js",
+    "test:math": "node --test tests/lot-math.test.js tests/psc-math.test.js tests/alerts-math.test.js"
   },
   "devDependencies": {
     "jsdom": "^30.1.3"

@@ -1,0 +1,41 @@
+{
+  "manifest_version": 3,
+  "name": "Trade Alerts Notification",
+  "version": "1.0.0",
+  "description": "Alerts from trend lines, rays and the position tool: browser-wide notifications with a 30s beep on any tab until you press Seen, repeating every 3 minutes.",
+  "permissions": [
+    "notifications",
+    "alarms",
+    "storage",
+    "scripting"
+  ],
+  "action": {
+    "default_title": "Trade Alerts",
+    "default_popup": "popup.html"
+  },
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://my.exness.com/*",
+        "https://*.exness.com/*",
+        "https://my.xm.com/*",
+        "https://*.xm.com/*",
+        "https://xm.com/*",
+        "https://tradingview.com/*",
+        "https://*.tradingview.com/*"
+      ],
+      "js": [
+        "alerts-math.js",
+        "alerts.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ]
+}

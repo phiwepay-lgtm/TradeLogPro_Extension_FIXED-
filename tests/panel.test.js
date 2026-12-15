@@ -516,3 +516,125 @@ domTest('a dragged position is reused the next time the panel opens', async () =
   assert.equal(reopened.style.left, stored.left + 'px');
   assert.equal(reopened.style.top, stored.top + 'px');
 });
+
+/* ------------------------------------------------- portrait + toggles */
+
+domTest('the panel is a portrait phone card (the 150×200 → 3:4 template)', async () => {
+  const { shadow, panel } = await openPanel();
+  const css = shadow.querySelector('style').textContent;
+
+  // 150cm × 200cm is a 3:4 portrait ratio: 360 × 480 on a normal screen,
+  // shrinking with the viewport but never turning landscape.
+  assert.match(css, /width:min\(360px,calc\(100vw - 24px\)\)/, 'portrait width');
+  assert.match(css, /height:min\(480px,calc\(100vh - 24px\)\)/, 'portrait height, not max-height');
+  assert.equal(/max-height:min\(88vh/.test(css), false, 'the old wide/short card is gone');
+
+  // The card must not swallow the chart: the host passes clicks through.
+  const host = panel.getRootNode().host;
+  assert.match(host.style.cssText, /pointer-events:\s*none/, 'the page stays clickable around the card');
+});
+
+domTest('every input area is behind its own expand/collapse toggle', async () => {
+  const { window, shadow, panel } = await openPanel();
+
+  const shotBody = panel.querySelector('#sec-shot .tlx-sec-body');
+  const setupBody = panel.querySelector('#sec-setup .tlx-sec-body');
+  const calcBody = panel.querySelector('#sec-calc .tlx-sec-body');
+  const resultBody = panel.querySelector('#sec-result .tlx-sec-body');
+
+  assert.equal(shotBody.hidden, true, 'screenshot starts collapsed');
+  assert.equal(calcBody.hidden, true, 'calculator starts collapsed');
+  assert.equal(setupBody.hidden, false, 'setup (prices) starts expanded');
+  assert.equal(resultBody.hidden, false, 'result starts expanded');
+
+  // Click the toggle: the layout expands.
+  panel.querySelector('#sec-shot .tlx-sec-toggle').click();
+  assert.equal(shotBody.hidden, false, 'click expands the area');
+  assert.equal(panel.querySelector('#sec-shot').classList.contains('open'), true);
+
+  // Click again: it folds back.
+  panel.querySelector('#sec-shot .tlx-sec-toggle').click();
+  assert.equal(shotBody.hidden, true, 'click collapses it again');
+
+  panel.querySelector('#sec-calc .tlx-sec-toggle').click();
+  assert.equal(calcBody.hidden, false, 'calculator expands on click');
+
+  // Fields inside a collapsed area are still real fields.
+  assert.equal(typeof panel.querySelector('#tlx-balance').value, 'string');
+  void window; void shadow;
+});
+
+domTest('a validation error opens the section that holds the field', async () => {
+  const { window, panel } = await openPanel();
+
+  // Collapse the result area, then try to send without an outcome.
+  panel.querySelector('#sec-result .tlx-sec-toggle').click();
+  assert.equal(panel.querySelector('#sec-result .tlx-sec-body').hidden, true);
+
+  setValue(window, field(panel, 'tlx-symbol'), 'EUR/USD');
+  setValue(window, field(panel, 'tlx-entry'), '1.0850');
+  setValue(window, field(panel, 'tlx-sl'), '1.0830');
+  setValue(window, field(panel, 'tlx-tp'), '1.0910');
+  setValue(window, field(panel, 'tlx-lots'), '0.10');
+  panel.querySelector('#tlx-send').click();
+  await new Promise(resolve => setTimeout(resolve, 40));
+
+  assert.match(field(panel, 'tlx-error').textContent, /outcome/i);
+  assert.equal(panel.querySelector('#sec-result .tlx-sec-body').hidden, false,
+    'the section re-opens itself when it is what blocked the send');
+});
+
+domTest('a missing screenshot opens the screenshot area by itself', async () => {
+  const { window, panel } = await openPanel({ failCapture: true });
+  // The capture failure already revealed it; fold it away again to prove the
+  // send button brings it back on its own.
+  if (panel.querySelector('#sec-shot .tlx-sec-body').hidden === false) {
+    panel.querySelector('#sec-shot .tlx-sec-toggle').click();
+  }
+  assert.equal(panel.querySelector('#sec-shot .tlx-sec-body').hidden, true, 'starts collapsed');
+
+  setValue(window, field(panel, 'tlx-symbol'), 'EUR/USD');
+  setValue(window, field(panel, 'tlx-entry'), '1.0850');
+  setValue(window, field(panel, 'tlx-sl'), '1.0830');
+  setValue(window, field(panel, 'tlx-tp'), '1.0910');
+  setValue(window, field(panel, 'tlx-lots'), '0.10');
+  panel.querySelector('#tlx-send').click();
+  await new Promise(resolve => setTimeout(resolve, 40));
+
+  assert.match(field(panel, 'tlx-error').textContent, /screenshot/i);
+  assert.equal(panel.querySelector('#sec-shot .tlx-sec-body').hidden, false);
+});
+
+domTest('the header collapses the whole card so the chart stays usable', async () => {
+  const { shadow, panel } = await openPanel();
+  const css = shadow.querySelector('style').textContent;
+  assert.match(css, /\.tlx-panel\.tlx-collapsed \.tlx-body/, 'collapse hides body+footer');
+
+  const collapse = panel.querySelector('#tlx-collapse');
+  assert.ok(collapse, 'collapse control exists');
+
+  collapse.click();
+  assert.equal(panel.classList.contains('tlx-collapsed'), true, 'collapsed');
+  assert.equal(collapse.textContent, '▴', 'button flips to expand');
+
+  collapse.click();
+  assert.equal(panel.classList.contains('tlx-collapsed'), false, 'expanded again');
+  assert.equal(collapse.textContent, '–');
+});
+
+domTest('the card stays draggable while sections toggle', async () => {
+  const { window, panel } = await openPanel();
+  const head = panel.querySelector('#tlx-head');
+  panel.getBoundingClientRect = () => ({ left: 300, top: 100, width: 360, height: 480, right: 660, bottom: 580, x: 300, y: 100 });
+
+  const pointer = (type, x, y) => head.dispatchEvent(new window.MouseEvent(type, {
+    bubbles: true, clientX: x, clientY: y, pointerId: 1
+  }));
+  pointer('pointerdown', 310, 110);
+  pointer('pointermove', 360, 160);
+  pointer('pointerup', 360, 160);
+  await new Promise(resolve => setTimeout(resolve, 20));
+
+  assert.equal(panel.style.left, '350px', 'moved with the drag');
+  assert.ok(window.chrome.__store.tlxPanelPosition, 'position persisted');
+});

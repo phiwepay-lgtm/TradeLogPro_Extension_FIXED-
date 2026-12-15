@@ -149,10 +149,15 @@
     .tlx-launch{position:fixed;right:18px;bottom:18px;z-index:2;border:0;border-radius:999px;padding:12px 17px;background:#385bff;color:#fff;font:600 13px/1.2 system-ui,sans-serif;box-shadow:0 5px 24px #0008;cursor:pointer;pointer-events:auto}
     .tlx-launch:hover{background:#4a6bff}
 
-    .tlx-panel{position:fixed;z-index:10;width:min(430px,calc(100vw - 24px));max-height:min(88vh,860px);display:flex;flex-direction:column;
+    /* Portrait phone card: the 150×200 template ratio (3:4) — 360×480 on a
+     * normal screen, shrinking with the viewport but never leaving portrait. */
+    .tlx-panel{position:fixed;z-index:10;width:min(360px,calc(100vw - 24px));height:min(480px,calc(100vh - 24px));display:flex;flex-direction:column;
       background:#131722;border:1px solid #39445d;border-radius:14px;box-shadow:0 20px 60px #000c;
       font:13px/1.45 system-ui,sans-serif;color:#eef2ff;pointer-events:auto;overflow:hidden}
     .tlx-panel *{box-sizing:border-box}
+    /* Collapsed to the header: the chart underneath is fully interactive. */
+    .tlx-panel.tlx-collapsed{height:auto}
+    .tlx-panel.tlx-collapsed .tlx-body,.tlx-panel.tlx-collapsed .tlx-foot{display:none}
 
     .tlx-head{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#182034;border-bottom:1px solid #2b3550;cursor:grab;user-select:none;touch-action:none}
     .tlx-head.dragging{cursor:grabbing}
@@ -160,8 +165,21 @@
     .tlx-grip{color:#6f7f9c;font-size:11px;letter-spacing:1px}
     .tlx-close{border:0;background:#243049;color:#c9d7f2;border-radius:7px;width:24px;height:24px;cursor:pointer;font:600 14px/1 system-ui;padding:0}
     .tlx-close:hover{background:#33405c}
+    .tlx-collapse{border:0;background:#243049;color:#c9d7f2;border-radius:7px;width:24px;height:24px;cursor:pointer;font:600 13px/1 system-ui;padding:0}
+    .tlx-collapse:hover{background:#33405c}
 
-    .tlx-body{padding:12px;overflow:auto}
+    .tlx-body{padding:12px;overflow:auto;flex:1;min-height:0}
+
+    /* Every input area sits behind its own toggle: click to expand the layout. */
+    .tlx-sec{border-top:1px solid #232c42;margin-top:8px;padding-top:6px}
+    .tlx-sec:first-child{border-top:0;margin-top:0;padding-top:0}
+    .tlx-sec-toggle{display:flex;align-items:center;gap:7px;width:100%;border:0;background:transparent;color:#9db8ff;
+      font:600 11px/1.4 system-ui,sans-serif;padding:4px 2px;cursor:pointer;text-align:left}
+    .tlx-sec-toggle:hover{color:#c3d4ff}
+    .tlx-sec-toggle::before{content:'▸';color:#6f7f9c;font-size:10px}
+    .tlx-sec.open>.tlx-sec-toggle::before{content:'▾'}
+    .tlx-sec-hint{margin-left:auto;color:#7f8ea8;font-weight:400;font-size:10px}
+    .tlx-sec-body{padding-top:5px}
     .tlx-panel label{display:block;color:#aeb8cc;font-size:10px;margin:0 0 3px}
     .tlx-row{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}
     .tlx-row-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px 10px}
@@ -211,6 +229,10 @@
 
   let ui = null;
   let panel = null;
+  // Collapsed-to-header state lasts for the page load: reopening the panel
+  // starts expanded (a clean, predictable layout) but the choice sticks while
+  // you work, so one click can clear the chart and leave it clear.
+  let panelCollapsed = false;
 
   function ensureUi() {
     if (!isTopFrame) return null;
@@ -302,10 +324,14 @@
       <header class="tlx-head" id="tlx-head">
         <span class="tlx-grip">⣿</span>
         <span class="tlx-title">Log trade</span>
+        <button class="tlx-collapse" type="button" id="tlx-collapse" title="Collapse — keep the chart clear" aria-label="Collapse panel">–</button>
         <button class="tlx-close" type="button" title="Close" aria-label="Close">×</button>
       </header>
 
       <div class="tlx-body">
+        <section class="tlx-sec" id="sec-shot">
+          <button class="tlx-sec-toggle" type="button" aria-expanded="false">Screenshot<span class="tlx-sec-hint" id="sec-shot-hint">none</span></button>
+          <div class="tlx-sec-body" hidden>
         <div class="tlx-shot">
           <div id="tlx-shot-slot"></div>
           <div class="tlx-shot-actions">
@@ -318,7 +344,12 @@
             <button class="tlx-btn" type="button" id="tlx-url-apply">Use</button>
           </div>
         </div>
+          </div>
+        </section>
 
+        <section class="tlx-sec open" id="sec-setup">
+          <button class="tlx-sec-toggle" type="button" aria-expanded="true">Setup<span class="tlx-sec-hint">entry · stop · target</span></button>
+          <div class="tlx-sec-body">
         <div class="tlx-row">
           <div class="tlx-field">
             <label for="tlx-symbol">Instrument</label>
@@ -370,10 +401,16 @@
             <label for="tlx-date">Trade date &amp; time</label>
             <input id="tlx-date" type="datetime-local">
           </div>
-          <div class="tlx-field">
-            <label for="tlx-outcome">Outcome</label>
-            <select id="tlx-outcome">${selectOptions([{ value: 'win', label: 'Win' }, { value: 'loss', label: 'Loss' }, { value: 'be', label: 'Break even' }, { value: 'pending', label: 'Open / pending' }], 'Select outcome…')}</select>
+        </div>
           </div>
+        </section>
+
+        <section class="tlx-sec open" id="sec-result">
+          <button class="tlx-sec-toggle" type="button" aria-expanded="true">Result &amp; exit<span class="tlx-sec-hint">outcome required</span></button>
+          <div class="tlx-sec-body">
+        <div class="tlx-field" style="margin-bottom:8px">
+          <label for="tlx-outcome">Outcome</label>
+          <select id="tlx-outcome">${selectOptions([{ value: 'win', label: 'Win' }, { value: 'loss', label: 'Loss' }, { value: 'be', label: 'Break even' }, { value: 'pending', label: 'Open / pending' }], 'Select outcome…')}</select>
         </div>
 
         <div class="tlx-row">
@@ -396,6 +433,8 @@
           <span>Duration <b id="tlx-result-duration">—</b></span>
         </div>
         <div class="tlx-hint" id="tlx-result-note"></div>
+          </div>
+        </section>
 
         <details class="tlx-tags" id="tlx-tags">
           <summary>Journal tags (optional) <span id="tlx-tag-count" style="color:#7f8ea8;font-weight:400">0/6 set</span></summary>
@@ -431,8 +470,11 @@
           </div>
         </details>
 
+        <section class="tlx-sec" id="sec-calc">
+          <button class="tlx-sec-toggle" type="button" aria-expanded="false">Lot size calculator<span class="tlx-sec-hint" id="sec-calc-hint">balance · risk</span></button>
+          <div class="tlx-sec-body" hidden>
         <section class="tlx-risk" aria-label="Lot size calculator">
-          <h3>Lot size calculator <span style="color:#7f8ea8;font-weight:400">(optional)</span></h3>
+          <h3>Suggested size <span style="color:#7f8ea8;font-weight:400">(optional)</span></h3>
           <div class="tlx-row-3">
             <div class="tlx-field">
               <label for="tlx-balance">Balance</label>
@@ -455,6 +497,8 @@
             <button class="tlx-btn" type="button" id="tlx-apply-lot">Use suggested lot</button>
           </div>
           <div class="tlx-hint" id="tlx-risk-note"></div>
+        </section>
+          </div>
         </section>
       </div>
 
@@ -480,10 +524,58 @@
       panel = null;
     };
 
+    /* ------------------------------------------------------- expand/toggle */
+
+    /** Expand a section (the wrapper around an input area). */
+    const openSection = section => {
+      if (!section) return;
+      section.classList.add('open');
+      const body = section.querySelector('.tlx-sec-body');
+      if (body) body.hidden = false;
+      const toggle = section.querySelector('.tlx-sec-toggle');
+      if (toggle) toggle.setAttribute('aria-expanded', 'true');
+    };
+
+    /** Report a validation error and expand whichever section holds the field. */
+    const fail = (message, ...ids) => {
+      errorBox.textContent = message;
+      ids.forEach(id => {
+        const el = field(id);
+        if (el) openSection(el.closest('.tlx-sec'));
+      });
+    };
+
+    // Each section's header toggles its own body open/closed.
+    element.querySelectorAll('.tlx-sec').forEach(section => {
+      const toggle = section.querySelector('.tlx-sec-toggle');
+      const body = section.querySelector('.tlx-sec-body');
+      if (!toggle || !body) return;
+      toggle.addEventListener('click', () => {
+        const willOpen = body.hidden;
+        body.hidden = !willOpen;
+        section.classList.toggle('open', willOpen);
+        toggle.setAttribute('aria-expanded', String(willOpen));
+      });
+    });
+
+    /* ------------------------------------------------- collapse the panel */
+
+    const collapseButton = field('tlx-collapse');
+    const applyCollapsed = () => {
+      element.classList.toggle('tlx-collapsed', panelCollapsed);
+      collapseButton.textContent = panelCollapsed ? '▴' : '–';
+      collapseButton.title = panelCollapsed ? 'Expand the panel' : 'Collapse — keep the chart clear';
+    };
+    collapseButton.addEventListener('click', () => {
+      panelCollapsed = !panelCollapsed;
+      applyCollapsed();
+    });
+    applyCollapsed();
+
     /* ------------------------------------------------------------ position */
 
     const place = position => {
-      const width = 430;
+      const width = 360;
       const maxLeft = Math.max(8, window.innerWidth - width - 12);
       const maxTop = Math.max(8, window.innerHeight - 180);
       let left = position && Number.isFinite(position.left) ? position.left : window.innerWidth - width - 24;
@@ -501,7 +593,7 @@
     let pendingPosition = null;
 
     head.addEventListener('pointerdown', event => {
-      if (event.target.closest('.tlx-close')) return;
+      if (event.target.closest('.tlx-close, .tlx-collapse')) return;
       const rect = element.getBoundingClientRect();
       dragStart = { x: event.clientX, y: event.clientY, left: rect.left, top: rect.top };
       head.classList.add('dragging');
@@ -528,6 +620,14 @@
     head.addEventListener('pointerup', endDrag);
     head.addEventListener('pointercancel', endDrag);
 
+    // Double-click the header to collapse/expand — one gesture to hand the
+    // whole chart back to the terminal.
+    head.addEventListener('dblclick', event => {
+      if (event.target.closest('.tlx-close, .tlx-collapse')) return;
+      panelCollapsed = !panelCollapsed;
+      applyCollapsed();
+    });
+
     /* ----------------------------------------------------------- screenshot */
 
     const shotSlot = field('tlx-shot-slot');
@@ -542,6 +642,8 @@
         shotSlot.innerHTML = '<div class="tlx-shot-empty">No screenshot yet.<br>Retake it, or paste an image link.</div>';
       }
       field('tlx-clear-shot').disabled = !source;
+      const hint = field('sec-shot-hint');
+      if (hint) hint.textContent = source ? 'attached' : 'none';
     };
 
     const retake = async () => {
@@ -559,6 +661,7 @@
         errorBox.textContent = '';
       } else {
         errorBox.textContent = `Could not capture: ${fresh?.error || 'Chrome returned no image.'}`;
+        openSection($('#sec-shot', element));
       }
     };
 
@@ -599,7 +702,10 @@
     });
 
     renderShot();
-    if (captureError && !screenshot) errorBox.textContent = `Screenshot unavailable: ${captureError}`;
+    if (captureError && !screenshot) {
+      errorBox.textContent = `Screenshot unavailable: ${captureError}`;
+      openSection($('#sec-shot', element));
+    }
 
     /* --------------------------------------------------------------- start */
 
@@ -686,6 +792,8 @@
       field('tlx-risk-budget').textContent = result.riskAmount > 0 ? result.riskAmount.toFixed(2) : '—';
       field('tlx-recommended-lot').textContent = result.suggested > 0 ? String(Number(result.suggested.toFixed(4))) : '—';
       field('tlx-apply-lot').disabled = !result.suggested;
+      const calcHint = field('sec-calc-hint');
+      if (calcHint) calcHint.textContent = result.suggested > 0 ? `${result.suggested} lots` : 'balance · risk';
 
       if (!pointAssumed && field('tlx-risk-note').textContent === '' && result.reason) {
         field('tlx-risk-note').textContent = result.reason;
@@ -708,7 +816,7 @@
     field('tlx-apply-lot').addEventListener('click', () => {
       const result = recalculate();
       if (!result.suggested) {
-        errorBox.textContent = result.reason || 'Fill the balance, risk % and stop distance first.';
+        fail(result.reason || 'Fill the balance, risk % and stop distance first.', 'tlx-balance');
         return;
       }
       errorBox.textContent = '';
@@ -889,15 +997,15 @@
       };
 
       if (!trade.symbol) {
-        errorBox.textContent = 'Enter the instrument.';
+        fail('Enter the instrument.', 'tlx-symbol');
         return;
       }
       if (!trade.entry || !trade.sl || !trade.tp) {
-        errorBox.textContent = 'Entry, stop loss and take profit are required.';
+        fail('Entry, stop loss and take profit are required.', 'tlx-entry');
         return;
       }
       if (!trade.lots) {
-        errorBox.textContent = 'Enter the lot size (or use the calculator above).';
+        fail('Enter the lot size (or use the calculator above).', 'tlx-lots', 'sec-calc');
         return;
       }
 
@@ -905,18 +1013,20 @@
         ? !(trade.sl < trade.entry && trade.tp > trade.entry)
         : !(trade.sl > trade.entry && trade.tp < trade.entry);
       if (wrongSide) {
-        errorBox.textContent = `For a ${directionValue === 'buy' ? 'long' : 'short'}, the stop must be `
+        fail(`For a ${directionValue === 'buy' ? 'long' : 'short'}, the stop must be `
           + `${directionValue === 'buy' ? 'below' : 'above'} entry and the target `
-          + `${directionValue === 'buy' ? 'above' : 'below'} it. Check the direction.`;
+          + `${directionValue === 'buy' ? 'above' : 'below'} it. Check the direction.`,
+        'tlx-entry');
         return;
       }
 
       if (!trade.screenshot && !trade.screenshotUrl) {
-        errorBox.textContent = 'Add a screenshot: press Retake, or paste an image URL.';
+        fail('Add a screenshot: press Retake, or paste an image URL.');
+        openSection($('#sec-shot', element));
         return;
       }
       if (!trade.outcome) {
-        errorBox.textContent = 'Choose the trade outcome.';
+        fail('Choose the trade outcome.', 'tlx-outcome');
         return;
       }
 
@@ -944,11 +1054,11 @@
       const openTrade = trade.outcome === 'pending';
       if (!openTrade) {
         if (!typedExit) {
-          errorBox.textContent = 'Enter the exit price — or choose "Open / pending" if the trade is still running.';
+          fail('Enter the exit price — or choose "Open / pending" if the trade is still running.', 'tlx-exit');
           return;
         }
         if (closedAt && !Number.isNaN(closedAt.getTime()) && closedAt < openedAt) {
-          errorBox.textContent = 'The close time is before the trade date. Check both times.';
+          fail('The close time is before the trade date. Check both times.', 'tlx-closed');
           return;
         }
 
@@ -956,15 +1066,15 @@
         const beyondEntry = (typedExit - trade.entry) * (directionValue === 'buy' ? 1 : -1);
         const stopDistance = Math.abs(trade.entry - trade.sl);
         if (trade.outcome === 'win' && !(beyondEntry > 0)) {
-          errorBox.textContent = 'Marked a win, but the exit price is not beyond entry in the trade\'s direction. Check the exit.';
+          fail('Marked a win, but the exit price is not beyond entry in the trade\'s direction. Check the exit.', 'tlx-exit');
           return;
         }
         if (trade.outcome === 'loss' && !(beyondEntry < 0)) {
-          errorBox.textContent = 'Marked a loss, but the exit price is on the winning side of entry. Check the exit.';
+          fail('Marked a loss, but the exit price is on the winning side of entry. Check the exit.', 'tlx-exit');
           return;
         }
         if (trade.outcome === 'be' && stopDistance > 0 && Math.abs(beyondEntry) > stopDistance * 0.25) {
-          errorBox.textContent = 'Marked break even, but the exit is more than a quarter of the stop distance away from entry.';
+          fail('Marked break even, but the exit is more than a quarter of the stop distance away from entry.', 'tlx-exit');
           return;
         }
       }
